@@ -1,0 +1,35 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-dark-border;
+  }
+
+  body {
+    @apply bg-dark-bg text-white antialiased;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply px-4 py-2 rounded transition-colors font-medium;
+  }
+
+  .btn-primary {
+    @apply bg-white text-black hover:bg-gray-200;
+  }
+
+  .btn-secondary {
+    @apply bg-dark-card text-white hover:bg-dark-hover border border-dark-border;
+  }
+
+  .card {
+    @apply bg-dark-card border border-dark-border rounded-lg p-6;
+  }
+
+  .input {
+    @apply w-full px-4 py-2 bg-dark-bg border border-dark-border rounded text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white;
+  }
+}

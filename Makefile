@@ -1,157 +1,86 @@
-.PHONY: help build run fetch snapshot test clean setup tests test-coverage local-tests local-test-coverage api local-api api-stop
+.PHONY: help build up down logs clean test tests fetch snapshot
 
 # Default target
 help:
 	@echo "GitLab Connector - Available Commands"
 	@echo "======================================"
 	@echo ""
-	@echo "Setup:"
-	@echo "  make setup       - Install Python dependencies locally"
-	@echo "  make build       - Build Docker image"
+	@echo "Application:"
+	@echo "  make up          - Start entire application (API + Frontend)"
+	@echo "  make down        - Stop entire application"
+	@echo "  make logs        - View application logs"
 	@echo ""
-	@echo "Docker Commands:"
-	@echo "  make run         - Run connector in Docker (fetch data)"
-	@echo "  make fetch       - Fetch data from GitLab (Docker)"
-	@echo "  make snapshot    - Display data snapshot (Docker)"
-	@echo "  make test        - Test GitLab connection (Docker)"
-	@echo "  make api         - Start API server in Docker (http://localhost:8000)"
-	@echo "  make api-stop    - Stop running API server"
+	@echo "Development:"
+	@echo "  make build       - Build Docker images"
+	@echo "  make clean       - Remove Docker images and containers"
 	@echo ""
-	@echo "Local Commands:"
-	@echo "  make local-fetch    - Fetch data locally (no Docker)"
-	@echo "  make local-snapshot - Display snapshot locally"
-	@echo "  make local-test     - Test connection locally"
-	@echo "  make local-api      - Start API server locally (requires setup first)"
+	@echo "Data Operations:"
+	@echo "  make fetch       - Fetch data from GitLab"
+	@echo "  make snapshot    - Display data snapshot"
+	@echo "  make test        - Test GitLab connection"
 	@echo ""
-	@echo "Testing (Docker):"
-	@echo "  make tests          - Run all tests in Docker"
-	@echo "  make test-coverage  - Run tests with coverage in Docker"
-	@echo ""
-	@echo "Testing (Local - requires dependencies):"
-	@echo "  make local-tests    - Run tests locally"
-	@echo "  make local-test-coverage - Run tests with coverage locally"
-	@echo ""
-	@echo "Utility:"
-	@echo "  make clean       - Remove Docker images and data"
-	@echo "  make logs        - View Docker logs"
+	@echo "Testing:"
+	@echo "  make tests       - Run all tests (backend + frontend)"
 	@echo ""
 	@echo "Note: Ensure .env file exists before running commands"
 
-# Setup local environment
-setup:
-	@echo "Installing dependencies..."
-	pip install -r requirements.txt
-	@echo "✓ Dependencies installed"
-	@echo ""
-	@echo "Next steps:"
-	@echo "1. Copy .env.example to .env"
-	@echo "2. Add your GITLAB_TOKEN to .env"
-	@echo "3. Run 'make local-test' to verify connection"
-
-# Build Docker image
+# Build all Docker images
 build:
-	@echo "Building Docker image..."
-	docker build -t gitlab-connector .
-	@echo "✓ Docker image built successfully"
+	@echo "Building Docker images..."
+	docker-compose build
+	@echo "✓ All images built successfully"
 
-# Run in Docker (default: fetch)
-run: build
-	@echo "Running GitLab Connector in Docker..."
-	docker run --rm \
-		--env-file .env \
-		-v $(PWD)/data:/app/data \
-		gitlab-connector
-
-# Fetch data in Docker
-fetch: build
-	@echo "Fetching data from GitLab..."
-	docker run --rm \
-		--env-file .env \
-		-v $(PWD)/data:/app/data \
-		gitlab-connector python -m src.cli fetch
-
-# Display snapshot in Docker
-snapshot:
-	@echo "Displaying data snapshot..."
-	docker run --rm \
-		--env-file .env \
-		-v $(PWD)/data:/app/data \
-		gitlab-connector python -m src.cli snapshot
-
-# Test connection in Docker
-test: build
-	@echo "Testing GitLab connection..."
-	docker run --rm \
-		--env-file .env \
-		gitlab-connector python -m src.cli test
-
-# Local commands (without Docker)
-local-fetch:
-	@echo "Fetching data locally..."
-	python -m src.cli fetch
-
-local-snapshot:
-	@echo "Displaying snapshot..."
-	python -m src.cli snapshot
-
-local-test:
-	@echo "Testing connection..."
-	python -m src.cli test
-
-# Clean up
-clean:
-	@echo "Cleaning up..."
-	docker rmi gitlab-connector 2>/dev/null || true
-	@echo "✓ Cleaned Docker images"
+# Start entire application (API + Frontend)
+up:
+	@echo "Starting GitLab Connector..."
+	@echo "Frontend: http://localhost:3000"
+	@echo "API: http://localhost:8000"
+	@echo "API Docs: http://localhost:8000/docs"
 	@echo ""
-	@echo "To also remove data: rm -rf data/"
+	@echo "Press Ctrl+C to stop"
+	docker-compose up
+
+# Stop entire application
+down:
+	@echo "Stopping GitLab Connector..."
+	docker-compose down
+	@echo "✓ Application stopped"
 
 # View logs
 logs:
-	docker logs -f gitlab-connector 2>/dev/null || echo "No running container found"
+	@echo "Viewing application logs (Ctrl+C to exit)..."
+	docker-compose logs -f
 
-# Run all tests (in Docker)
-tests: build
-	@echo "Running all tests in Docker..."
-	docker run --rm gitlab-connector pytest -v
+# Clean up Docker resources
+clean:
+	@echo "Cleaning up Docker resources..."
+	docker-compose down -v --rmi all 2>/dev/null || true
+	rm -rf data/
+	@echo "✓ Cleaned up containers, images, volumes, and database"
 
-# Run tests with coverage (in Docker)
-test-coverage: build
-	@echo "Running tests with coverage in Docker..."
-	docker run --rm \
-		gitlab-connector pytest --cov=src --cov-report=term
+# Fetch data from GitLab
+fetch:
+	@echo "Fetching data from GitLab..."
+	docker-compose run --rm api python -m src.cli fetch
 
-# Run local tests (requires local dependencies)
-local-tests:
-	@echo "Running tests locally..."
-	@echo "Note: Requires 'pip install -r requirements.txt' first"
-	pytest -v
+# Display data snapshot
+snapshot:
+	@echo "Displaying data snapshot..."
+	docker-compose run --rm api python -m src.cli snapshot
 
-# Run local tests with coverage
-local-test-coverage:
-	@echo "Running tests with coverage locally..."
-	pytest --cov=src --cov-report=term
+# Test GitLab connection
+test:
+	@echo "Testing GitLab connection..."
+	docker-compose run --rm api python -m src.cli test
 
-# Start API server (in Docker)
-api: build
-	@echo "Starting API server on http://localhost:8000"
-	@echo "API Documentation: http://localhost:8000/docs"
-	@echo "Press Ctrl+C to stop"
-	docker run --rm \
-		--name gitlab-connector-api \
-		--env-file .env \
-		-v $(PWD)/data:/app/data \
-		-p 8000:8000 \
-		gitlab-connector python -m src.api
-
-# Stop API server
-api-stop:
-	@echo "Stopping API server..."
-	docker stop gitlab-connector-api 2>/dev/null || echo "No API server running"
-
-# Start API server locally
-local-api:
-	@echo "Starting API server locally on http://localhost:8000"
-	@echo "API Documentation: http://localhost:8000/docs"
-	@echo "Press Ctrl+C to stop"
-	python -m src.api
+# Run all tests (backend + frontend)
+tests:
+	@echo "Running all tests..."
+	@echo ""
+	@echo "=== Backend Tests ==="
+	docker-compose run --rm api pytest -v
+	@echo ""
+	@echo "=== Frontend Tests ==="
+	docker-compose run --rm frontend npm test -- --run
+	@echo ""
+	@echo "✓ All tests completed"

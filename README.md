@@ -4,7 +4,15 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/downloads/)
 [![Docker](https://img.shields.io/badge/docker-ready-brightgreen.svg)](https://www.docker.com/)
 
-A lightweight connector that fetches enterprise-level configuration and organizational data from GitLab, normalizes it, and stores it in a local SQLite database. Provides both **CLI** and **REST API** interfaces.
+A full-stack web application that fetches enterprise-level configuration and organizational data from GitLab, normalizes it, and stores it in a local SQLite database. Features multi-user authentication, per-user credentials, and both CLI and REST API interfaces with a modern React frontend.
+
+**Key Features:**
+- Multi-user authentication with session management
+- Per-user GitLab credentials - each user stores their own token
+- One-click data fetching from the web UI
+- Interactive dashboard with data visualization
+- Modern UI with React, Vite, and Tailwind CSS
+- Fully Dockerized - zero local dependencies needed
 
 **Note:** Originally designed for Slack, this project was pivoted to GitLab because GitLab's FREE tier provides full API access to enterprise-level data without requiring expensive enterprise plans (unlike Slack Business Plus which requires Enterprise Grid for admin APIs).
 
@@ -39,19 +47,38 @@ A lightweight connector that fetches enterprise-level configuration and organiza
 │  SQLite Database │  ← Normalized data storage (7 tables)
 └──────────────────┘
          │
-         ▼
-┌──────────────────┐
-│   CLI / Snapshot │  ← Display & export data
-└──────────────────┘
+         ├──────────────────┐
+         ▼                  ▼
+┌──────────────────┐  ┌──────────────────┐
+│   CLI / Snapshot │  │  FastAPI Server  │  ← REST API
+└──────────────────┘  └────────┬─────────┘
+                              │
+                              ▼
+                      ┌──────────────────┐
+                      │  React Frontend  │  ← Web UI
+                      │  (Vite + Tailwind)│
+                      └──────────────────┘
 ```
 
-### Components
+### Backend Components
 
 - **`src/gitlab_client.py`** - GitLab API wrapper using `python-gitlab` library
-- **`src/database.py`** - SQLite schema (7 tables) and CRUD operations
-- **`src/connector.py`** - Main orchestrator (fetch → normalize → store)
+- **`src/database.py`** - SQLite schema (10 tables) and CRUD operations
+- **`src/auth.py`** - User authentication, session management, and credential storage
+- **`src/connector.py`** - Main orchestrator (fetch, normalize, store)
 - **`src/cli.py`** - Command-line interface (fetch, snapshot, test commands)
-- **`src/api.py`** - FastAPI REST API server with `/snapshot` endpoint
+- **`src/api.py`** - FastAPI REST API server with authentication and data endpoints
+
+### Frontend Components
+
+- **`frontend/src/App.jsx`** - Main application with routing and navigation
+- **`frontend/src/context/AuthContext.jsx`** - Authentication state management and token handling
+- **`frontend/src/pages/Register.jsx`** - User registration page
+- **`frontend/src/pages/Login.jsx`** - User login page
+- **`frontend/src/pages/Config.jsx`** - Configuration page for GitLab credentials
+- **`frontend/src/pages/Dashboard.jsx`** - Dashboard with data visualization and fetch functionality
+- **`frontend/src/components/ProtectedRoute.jsx`** - Route protection for authenticated pages
+- **Tech Stack:** React 18, Vite, Tailwind CSS, React Router, Axios
 
 ---
 
@@ -59,9 +86,11 @@ A lightweight connector that fetches enterprise-level configuration and organiza
 
 ### Prerequisites
 
-- Python 3.11+ (or just Docker)
+- Docker and Docker Compose
 - GitLab account (gitlab.com or self-hosted)
 - Personal Access Token with `read_api`, `read_user`, and `read_repository` scopes
+
+**That's it! No Python, Node.js, or other dependencies needed.**
 
 ### Step 1: Clone and Configure
 
@@ -114,86 +143,121 @@ python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 ---
 
-## Docker Instructions
+## Quick Start
 
-### Build Docker Image
-
-```bash
-make build
-```
-
-This builds a Docker image named `gitlab-connector` with all dependencies installed.
-
-### Run Commands
+All you need is Docker and Make. Here's how to get started:
 
 ```bash
-# Test GitLab connection
-make test
+# 1. Create environment file
+cp .env.example .env
 
-# Fetch data from GitLab
-make fetch
+# 2. Start the application
+make up
 
-# Display data snapshot
-make snapshot
+# Access the web interface at http://localhost:3000
 ```
+
+That's it! The first time you visit, you'll need to:
+
+1. **Register an account** - Create your username and password
+2. **Login** - Sign in with your credentials
+3. **Configure GitLab** - Go to Config page and add your:
+   - GitLab URL (usually https://gitlab.com)
+   - Personal Access Token (create one at https://gitlab.com/-/profile/personal_access_tokens)
+   - GitLab Groups (optional - leave blank to fetch all accessible groups)
+4. **Fetch Data** - Click the big "Fetch GitLab Data" button on the dashboard
+5. **View Your Data** - Dashboard shows all your GitLab groups, projects, users, and statistics
+
+The application has three main pages:
+- **Dashboard** - View your GitLab data with statistics and tables
+- **Configuration** - Manage your GitLab credentials
+- **Login/Register** - User authentication (sessions last 7 days)
+
+Everything runs in Docker with hot-reload enabled for development.
 
 ---
 
 ## Make Commands Reference
 
-All available commands with explanations:
+All commands work through Docker - no local dependencies needed!
 
-### Setup Commands
-
-| Command | Description |
-|---------|-------------|
-| `make help` | Display all available commands with descriptions |
-| `make setup` | Install Python dependencies locally (without Docker) |
-| `make build` | Build Docker image with all dependencies |
-
-### Docker Commands (Recommended)
+### Application
 
 | Command | Description |
 |---------|-------------|
-| `make test` | Test GitLab API connection and authentication |
-| `make fetch` | Fetch all data from GitLab and store in SQLite database |
-| `make snapshot` | Display stored data summary (groups, projects, users, statistics) |
-| `make run` | Run connector with default action (fetch) |
-| `make api` | Start REST API server on http://localhost:8000 (interactive docs at /docs) |
-| `make api-stop` | Stop running API server |
+| `make up` | Start entire application (API + Frontend) |
+| `make down` | Stop entire application |
+| `make logs` | View application logs |
 
-### Local Commands (No Docker)
+### Development
 
 | Command | Description |
 |---------|-------------|
-| `make local-test` | Test GitLab connection locally (requires `make setup` first) |
-| `make local-fetch` | Fetch data locally without Docker |
-| `make local-snapshot` | Display snapshot locally |
-| `make local-api` | Start REST API server locally on http://localhost:8000 |
+| `make build` | Build Docker images |
+| `make clean` | Remove Docker images and containers |
 
-### Testing Commands
+### Data Operations
 
 | Command | Description |
 |---------|-------------|
-| `make tests` | Run all automated tests in Docker (60 tests) |
-| `make test-coverage` | Run tests with coverage report in Docker |
-| `make local-tests` | Run tests locally (requires dependencies installed) |
-| `make local-test-coverage` | Run tests with coverage locally |
+| `make fetch` | Fetch data from GitLab |
+| `make snapshot` | Display data snapshot |
+| `make test` | Test GitLab connection |
 
-### Utility Commands
+### Testing
 
 | Command | Description |
 |---------|-------------|
-| `make clean` | Remove Docker images (data is preserved in `./data/`) |
-| `make logs` | View Docker container logs (if running in background) |
+| `make tests` | Run all tests (backend + frontend) |
 
 ---
 
 ## Database Schema
 
-SQLite database with **7 normalized tables**:
+SQLite database with **10 normalized tables**:
 
-### 1. **groups**
+### Authentication Tables
+
+### 1. **app_users**
+Stores application users for multi-user authentication.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | INTEGER | User ID (primary key, auto-increment) |
+| username | TEXT | Unique username |
+| email | TEXT | Unique email address |
+| password_hash | TEXT | Hashed password (SHA-256 with salt) |
+| created_at | TIMESTAMP | Account creation date |
+| last_login_at | TIMESTAMP | Last login timestamp |
+| is_active | BOOLEAN | Account status (active/inactive) |
+
+### 2. **user_gitlab_credentials**
+Stores per-user GitLab credentials.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | INTEGER | Credential ID (primary key) |
+| user_id | INTEGER | User ID (foreign key to app_users) |
+| gitlab_url | TEXT | GitLab instance URL |
+| gitlab_token | TEXT | GitLab Personal Access Token (encrypted) |
+| gitlab_groups | TEXT | Comma-separated list of groups to fetch |
+| created_at | TIMESTAMP | When credentials were added |
+| updated_at | TIMESTAMP | Last update timestamp |
+
+### 3. **sessions**
+Stores user authentication sessions.
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | INTEGER | Session ID (primary key) |
+| token | TEXT | Unique session token (32 bytes, URL-safe) |
+| user_id | INTEGER | User ID (foreign key to app_users) |
+| created_at | TIMESTAMP | Session creation time |
+| expires_at | TIMESTAMP | Session expiration time (7 days from creation) |
+
+### GitLab Data Tables
+
+### 4. **groups**
 Stores GitLab groups and subgroups.
 
 | Column | Type | Description |
@@ -206,7 +270,7 @@ Stores GitLab groups and subgroups.
 | created_at | TIMESTAMP | Creation date |
 | raw_data | TEXT | Full JSON response |
 
-### 2. **projects**
+### 5. **projects**
 Stores GitLab projects/repositories.
 
 | Column | Type | Description |
@@ -222,7 +286,7 @@ Stores GitLab projects/repositories.
 | approvals_before_merge | INTEGER | Required MR approvals |
 | star_count | INTEGER | Number of stars |
 
-### 3. **users**
+### 6. **users**
 Stores GitLab users with security settings.
 
 | Column | Type | Description |
@@ -232,9 +296,9 @@ Stores GitLab users with security settings.
 | email | TEXT | Email address |
 | state | TEXT | active / blocked |
 | is_admin | BOOLEAN | Admin privileges |
-| **two_factor_enabled** | BOOLEAN | **2FA status (security compliance)** |
+| two_factor_enabled | BOOLEAN | 2FA status (important for security compliance) |
 
-### 4. **group_members**
+### 7. **group_members**
 Group membership and access levels.
 
 | Column | Type | Description |
@@ -247,14 +311,14 @@ Group membership and access levels.
 
 Primary key: `(group_id, user_id)`
 
-### 5. **project_members**
+### 8. **project_members**
 Project membership and access levels.
 
 Similar structure to `group_members` but for project-level access.
 
 Primary key: `(project_id, user_id)`
 
-### 6. **protected_branches**
+### 9. **protected_branches**
 Branch protection rules (security policies).
 
 | Column | Type | Description |
@@ -268,7 +332,7 @@ Branch protection rules (security policies).
 
 Primary key: `(project_id, name)`
 
-### 7. **fetch_metadata**
+### 10. **fetch_metadata**
 Tracks fetch operations for auditing.
 
 | Column | Type | Description |
@@ -286,10 +350,47 @@ Tracks fetch operations for auditing.
 
 ## Usage Examples
 
-### Basic Workflow (CLI)
+### Web Application Workflow
 
 ```bash
-# 1. Test connection first
+# 1. Start the application
+make up
+```
+
+Open http://localhost:3000 in your browser:
+
+1. **First Time Setup**
+   - Click "Create one" to register a new account
+   - Enter your username, email, and password
+   - After registration, you'll be redirected to login
+
+2. **Login**
+   - Enter your credentials
+   - Sessions last 7 days (you'll stay logged in)
+
+3. **Configure GitLab Credentials**
+   - Click "Configuration" in the navigation
+   - Add your GitLab URL (e.g., https://gitlab.com)
+   - Add your Personal Access Token
+   - Optionally specify groups to fetch (leave blank for all)
+   - Click "Save Configuration"
+
+4. **Fetch and View Data**
+   - Go to "Dashboard"
+   - Click "Fetch GitLab Data" button
+   - Wait while data is fetched (progress shown)
+   - View your groups, projects, users in interactive tables
+   - See statistics: total groups, projects, users, 2FA coverage
+
+5. **Stop the application when done**
+   ```bash
+   make down
+   ```
+
+### CLI Data Operations
+
+```bash
+# Test connection
 make test
 
 # Output:
@@ -297,7 +398,7 @@ make test
 # ✓ Name: Your Name
 # ✓ Email: your.email@example.com
 
-# 2. Fetch data
+# Fetch data
 make fetch
 
 # Output:
@@ -306,7 +407,7 @@ make fetch
 # ✓ Fetched 15 users
 # ✓ Duration: 12.3 seconds
 
-# 3. View snapshot
+# View snapshot
 make snapshot
 
 # Output:
@@ -317,16 +418,10 @@ make snapshot
 # Users with 2FA: 10 (66.7%)
 ```
 
-### Snapshot Format Options
+### Direct Database Queries
 
 ```bash
-# Summary view (default)
-make snapshot
-
-# Full JSON output (use local command)
-make local-snapshot --format json
-
-# Direct database queries
+# Access SQLite database directly
 sqlite3 data/gitlab_connector.db "SELECT username, two_factor_enabled FROM users;"
 sqlite3 data/gitlab_connector.db "SELECT full_path, visibility FROM projects;"
 ```
@@ -335,12 +430,14 @@ sqlite3 data/gitlab_connector.db "SELECT full_path, visibility FROM projects;"
 
 ## REST API Usage
 
+The API is automatically available when you run `make up` at **http://localhost:8000**.
+
 ### API Authentication
 
 The API uses **API Key authentication** for security. All `/snapshot` requests require a valid API key.
 
 **Setup:**
-1. Generate a secure API key (on your local machine):
+1. Generate a secure API key:
    ```bash
    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
@@ -357,19 +454,7 @@ The API uses **API Key authentication** for security. All `/snapshot` requests r
 
 **Note:** If `API_KEY` is not set in `.env`, authentication is disabled (not recommended for production).
 
-### Start API Server
-
-```bash
-# Start API server in Docker
-make api
-
-# Output:
-# Starting API server on http://localhost:8000
-# API Documentation: http://localhost:8000/docs
-# Press Ctrl+C to stop
-```
-
-The API server runs on port **8000** and provides interactive documentation at `/docs`.
+The API provides interactive documentation at **http://localhost:8000/docs**.
 
 ### API Endpoints
 
@@ -465,70 +550,34 @@ curl -s -H "X-API-Key: $API_KEY" http://localhost:8000/snapshot | jq '.projects[
 
 # Save snapshot to file
 curl -s -H "X-API-Key: $API_KEY" http://localhost:8000/snapshot > snapshot.json
-
-# Using Python (locally)
-# import requests
-# headers = {"X-API-Key": "your-api-key-here"}
-# response = requests.get('http://localhost:8000/snapshot', headers=headers)
-# data = response.json()
-# print(f"Total users: {data['statistics']['total_users']}")
-```
-
-### API Server Commands
-
-```bash
-# Start API in Docker
-make api
-
-# Start API locally (requires dependencies)
-make local-api
-
-# Stop API server
-make api-stop
-
-# Or manually:
-docker stop gitlab-connector-api
 ```
 
 ---
 
 ## Testing
 
-This project has **71 automated tests** with **86% code coverage**.
+This project has **105 automated tests** (71 backend + 34 frontend) with comprehensive coverage.
 
 ### Run Tests
 
 ```bash
-# Run all tests in Docker
+# Run all tests (backend + frontend) in Docker
 make tests
-
-# Run with coverage report
-make test-coverage
 ```
 
 ### Test Coverage
 
-```
-Name                   Stmts   Miss  Cover
-------------------------------------------
-src/__init__.py            1      0   100%
-src/api.py                67      3    96%
-src/cli.py               160     53    67%
-src/connector.py          88      0   100%
-src/database.py           79      0   100%
-src/gitlab_client.py     142     18    87%
-------------------------------------------
-TOTAL                    537     74    86%
+**Backend Tests (71 tests, 86% coverage):**
+- Database operations (13 tests)
+- API client and error handling (30 tests)
+- Orchestration and deduplication (12 tests)
+- CLI commands (12 tests)
+- REST API endpoints and authentication (11 tests)
 
-71 passed in 1.04s
-```
-
-**Test files:**
-- `tests/test_database.py` - 13 tests (database operations)
-- `tests/test_gitlab_client.py` - 30 tests (API client, error handling)
-- `tests/test_connector.py` - 12 tests (orchestration, deduplication)
-- `tests/test_cli.py` - 12 tests (CLI commands)
-- `tests/test_api.py` - 11 tests (REST API endpoints, authentication)
+**Frontend Tests (34 tests):**
+- App component - navigation, routing (4 tests)
+- Config page - form handling, localStorage, API calls (11 tests)
+- Dashboard - data loading, error handling, display (19 tests)
 
 ---
 
@@ -643,27 +692,43 @@ TOTAL                    537     74    86%
 .
 ├── README.md                 # This file
 ├── GITLAB_SETUP.md          # GitLab token setup guide
-├── task.md                  # Original task requirements
-├── Dockerfile               # Docker container definition
+├── Dockerfile               # Backend Docker container
+├── docker-compose.yml       # Full stack orchestration
 ├── Makefile                 # Command shortcuts
 ├── requirements.txt         # Python dependencies
-├── pytest.ini               # Test configuration
 ├── .env.example             # Environment variables template
-├── .gitignore              # Git ignore rules
-├── src/
-│   ├── __init__.py         # Package initialization
+│
+├── src/                     # Backend source code
 │   ├── api.py              # FastAPI REST API server
 │   ├── cli.py              # CLI interface
 │   ├── connector.py        # Main orchestrator
 │   ├── gitlab_client.py    # GitLab API client
 │   └── database.py         # SQLite handler
-├── tests/
-│   ├── conftest.py         # Pytest fixtures
-│   ├── test_api.py         # API endpoint tests
-│   ├── test_database.py    # Database tests
-│   ├── test_gitlab_client.py # API client tests
-│   ├── test_connector.py   # Connector tests
-│   └── test_cli.py         # CLI tests
+│
+├── tests/                   # Backend tests
+│   ├── test_api.py         # API endpoint tests (11 tests)
+│   ├── test_database.py    # Database tests (13 tests)
+│   ├── test_gitlab_client.py # API client tests (30 tests)
+│   ├── test_connector.py   # Connector tests (12 tests)
+│   └── test_cli.py         # CLI tests (12 tests)
+│
+├── frontend/                # Frontend application
+│   ├── Dockerfile          # Frontend Docker container
+│   ├── package.json        # Node.js dependencies
+│   ├── vite.config.js      # Vite configuration
+│   ├── tailwind.config.js  # Tailwind CSS configuration
+│   ├── src/
+│   │   ├── App.jsx         # Main application
+│   │   ├── App.test.jsx    # App tests (4 tests)
+│   │   ├── pages/
+│   │   │   ├── Config.jsx  # Configuration page
+│   │   │   ├── Config.test.jsx # Config tests (11 tests)
+│   │   │   ├── Dashboard.jsx # Dashboard page
+│   │   │   └── Dashboard.test.jsx # Dashboard tests (19 tests)
+│   │   └── test/
+│   │       └── setup.js    # Test environment setup
+│   └── public/             # Static assets
+│
 └── data/
     └── gitlab_connector.db  # SQLite database (created on first run)
 ```

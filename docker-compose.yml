@@ -1,0 +1,36 @@
+services:
+  # Backend API
+  api:
+    build: .
+    container_name: gitlab-connector-api
+    ports:
+      - "8000:8000"
+    environment:
+      - GITLAB_TOKEN=${GITLAB_TOKEN}
+      - GITLAB_URL=${GITLAB_URL:-https://gitlab.com}
+      - GITLAB_GROUPS=${GITLAB_GROUPS}
+      - GITLAB_FETCH_ALL_GROUPS=${GITLAB_FETCH_ALL_GROUPS:-false}
+      - DATABASE_PATH=/app/data/gitlab_connector.db
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - API_KEY=${API_KEY}
+    volumes:
+      - ./data:/app/data
+    command: python -m src.api
+
+  # Frontend React App
+  frontend:
+    build: ./frontend
+    container_name: gitlab-connector-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    environment:
+      - VITE_API_URL=http://localhost:8000
+
+networks:
+  default:
+    name: gitlab-connector-network
