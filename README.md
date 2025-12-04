@@ -106,9 +106,9 @@ cp .env.example .env
 
 1. Go to https://gitlab.com/-/profile/personal_access_tokens
 2. Create token with these scopes:
-   - ✅ `read_api`
-   - ✅ `read_user`
-   - ✅ `read_repository`
+   - `read_api`
+   - `read_user`
+   - `read_repository`
 3. Copy the token (starts with `glpat-`)
 
 ### Step 3: Edit `.env` File
@@ -567,122 +567,17 @@ make tests
 
 ### Test Coverage
 
-**Backend Tests (71 tests, 86% coverage):**
-- Database operations (13 tests)
-- API client and error handling (30 tests)
-- Orchestration and deduplication (12 tests)
-- CLI commands (12 tests)
-- REST API endpoints and authentication (11 tests)
+**Backend Tests:**
+- Database operations
+- API client and error handling
+- Orchestration and deduplication
+- CLI commands
+- REST API endpoints and authentication
 
-**Frontend Tests (34 tests):**
-- App component - navigation, routing (4 tests)
-- Config page - form handling, localStorage, API calls (11 tests)
-- Dashboard - data loading, error handling, display (19 tests)
-
----
-
-## What I'd Improve With More Time
-
-### High Priority
-
-1. **Progress Indicators**
-   - Add progress bars for long-running fetches (using `tqdm`)
-   - Real-time statistics showing what's being fetched
-   - Estimated time remaining for large organizations
-
-2. **Incremental Updates**
-   - Only fetch changed data since last run
-   - Use `updated_at` timestamps to detect changes
-   - Significantly faster for subsequent fetches
-
-3. **Better Error Recovery**
-   - Retry failed API calls with exponential backoff
-   - Continue partial fetch and report what failed
-   - Save partial results even if fetch fails midway
-
-### Medium Priority
-
-4. **Advanced Filtering & Queries**
-   - CLI commands to query specific data:
-     - `snapshot --users-without-2fa` - Security audit
-     - `snapshot --projects-public` - Visibility audit
-     - `snapshot --users-admin` - Admin list
-   - Filter by group, project, date range
-
-5. **Comparison Mode**
-   - Compare two snapshots to see what changed
-   - Highlight new/removed users, permission changes
-   - Useful for compliance and security audits
-
-6. **Export Enhancements**
-   - CSV export for Excel analysis
-   - Compliance report generation (PDF)
-   - Security posture summary
-
-### Low Priority (Nice to Have)
-
-7. **Web Dashboard**
-   - Browse data via web UI instead of CLI
-   - Interactive filtering and search
-   - Visualizations (charts, graphs)
-
-8. **Scheduled Fetching**
-   - Cron job support for automatic daily/weekly fetches
-   - Webhook support for real-time updates
-   - Email/Slack notifications on changes
-
-9. **Multi-Instance Support**
-   - Fetch from multiple GitLab instances (gitlab.com + self-hosted)
-   - Consolidated view across instances
-   - Compare configurations between instances
-
-10. **Historical Tracking**
-    - Store snapshots over time (not just latest)
-    - View history of changes (who was added/removed when)
-    - Audit trail for compliance requirements
-
-### Performance Improvements
-
-11. **Pagination Optimization**
-    - Better handling for organizations with 1000s of projects
-    - Parallel fetching for independent resources
-    - Rate limit management with automatic throttling
-
-12. **Database Indexing**
-    - Add indexes on frequently queried fields
-    - Optimize join queries for member lookups
-    - Full-text search on project names/descriptions
-
----
-
-## Design Choices
-
-### Why GitLab Over Slack?
-
-**Original plan:** Slack connector
-**Problem:** Slack admin APIs (channels, DLP settings) require Enterprise Grid ($$$)
-**Solution:** Pivoted to GitLab - FREE tier has full API access
-
-### Why SQLite?
-
-- ✅ Zero configuration (no separate database server)
-- ✅ Perfect for snapshots (read-heavy workload)
-- ✅ Portable (single file, easy to backup)
-- ✅ Docker-friendly (no networking needed)
-
-### Why Both CLI and HTTP API?
-
-- ✅ **CLI** for operations (fetch, test) - simpler, task-oriented
-- ✅ **HTTP API** for data access (snapshot) - easier integration with other tools
-- ✅ FastAPI provides automatic interactive documentation at `/docs`
-- ✅ Both use the same underlying database
-
-### Why Normalized Schema?
-
-- ✅ Queryable with SQL
-- ✅ Typed fields with relationships
-- ✅ Still stores raw JSON for reference
-- ✅ Supports joins (users → members → projects)
+**Frontend Tests:**
+- App component - navigation, routing
+- Config page - form handling, localStorage, API calls
+- Dashboard - data loading, error handling, display
 
 ---
 
@@ -691,7 +586,6 @@ make tests
 ```
 .
 ├── README.md                 # This file
-├── GITLAB_SETUP.md          # GitLab token setup guide
 ├── Dockerfile               # Backend Docker container
 ├── docker-compose.yml       # Full stack orchestration
 ├── Makefile                 # Command shortcuts
@@ -754,6 +648,92 @@ make tests
 - Large organizations may take time to fetch
 - Consider fetching specific groups only (`GITLAB_GROUPS=my-group`)
 - Use `LOG_LEVEL=DEBUG` to see detailed progress
+
+---
+
+## What I'd Improve With More Time
+
+**Incremental Updates**
+   - Only fetch changed data since last run
+   - Use `updated_at` timestamps to detect changes
+   - Significantly faster for subsequent fetches
+
+**Better Error Recovery**
+   - Retry failed API calls with exponential backoff
+   - Continue partial fetch and report what failed
+   - Save partial results even if fetch fails midway
+
+**Advanced Filtering & Queries**
+   - CLI commands to query specific data:
+     - `snapshot --users-without-2fa` - Security audit
+     - `snapshot --projects-public` - Visibility audit
+     - `snapshot --users-admin` - Admin list
+   - Filter by group, project, date range
+
+**Comparison Mode**
+   - Compare two snapshots to see what changed
+   - Highlight new/removed users, permission changes
+   - Useful for compliance and security audits
+
+**Export Enhancements**
+   - CSV export for Excel analysis
+   - Compliance report generation (PDF)
+   - Security posture summary
+
+**Web Dashboard**
+   - Interactive filtering and search
+   - Visualizations (charts, graphs)
+
+**Scheduled Fetching**
+   - Cron job support for automatic daily/weekly fetches
+   - Webhook support for real-time updates
+   - Email/Slack notifications on changes
+
+**Multi-Instance Support**
+   - Fetch from multiple GitLab instances (gitlab.com + self-hosted)
+   - Consolidated view across instances
+   - Compare configurations between instances
+
+**Historical Tracking**
+    - View history of changes (who was added/removed when)
+    - Audit trail for compliance requirements
+
+**Database Indexing**
+    - Add indexes on frequently queried fields
+    - Optimize join queries for member lookups
+    - Full-text search on project names/descriptions
+
+---
+
+## Design Choices
+
+### Why GitLab Over Slack?
+
+**Original plan:** Slack connector
+**Problem:** Slack admin APIs (channels, DLP settings) require Enterprise Grid ($$$)
+**Solution:** Pivoted to GitLab - FREE tier has full API access
+
+### Why SQLite?
+
+- Zero configuration (no separate database server)
+- Perfect for snapshots (read-heavy workload)
+- Portable (single file, easy to backup)
+- Docker-friendly (no networking needed)
+
+### Why Both CLI and HTTP API?
+
+- **CLI** for operations (fetch, test) - simpler, task-oriented
+- **HTTP API** for data access (snapshot) - easier integration with other tools
+- FastAPI provides automatic interactive documentation at `/docs`
+- Both use the same underlying database
+
+### Why Normalized Schema?
+
+- Queryable with SQL
+- Typed fields with relationships
+- Still stores raw JSON for reference
+- Supports joins (users → members → projects)
+
 
 ---
 
